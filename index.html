@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sharma PG</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5f259f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1f2328;--mu:#6b7280;--bd:#e5e1d8;--ac:#5f259f;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15161a;--card:#202228;--tx:#eceef2;--mu:#9aa0ab;--bd:#33363f;--ac:#a77be0;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+.w{max-width:960px;margin:0 auto;padding:16px}
+h1{margin:0;font-size:22px}.sub{color:var(--mu);font-size:13px;margin:2px 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.box b{display:block;font-size:20px}.box span{font-size:12px;color:var(--mu)}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:3px}
+input{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px}
+.set{margin-bottom:14px}.set div{flex:1;min-width:130px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.room{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.room h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:11px;padding:3px 8px;border-radius:99px;border:1px solid currentColor}
+.paid{color:var(--ok)}.due{color:var(--bad)}.empty{color:var(--mu)}
+.ln{display:flex;justify-content:space-between;font-size:14px}.ln span:first-child{color:var(--mu)}
+.tot{font-weight:700;font-size:16px;border-top:1px dashed var(--bd);padding-top:6px}
+button,a.btn{font:inherit;font-size:14px;padding:9px 12px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer;text-decoration:none;text-align:center;flex:1}
+.pp{background:var(--ac);color:#fff;border-color:var(--ac)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);width:min(380px,92vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.f{margin-bottom:10px}
+@media(max-width:480px){.sum b{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>🏠 Sharma PG</h1>
+  <div class="sub">10 rooms · Rent &amp; electricity manager</div>
+
+  <div class="sum">
+    <div class="box"><span>Total billed</span><b id="sT">₹0</b></div>
+    <div class="box"><span>Collected</span><b id="sC" style="color:var(--ok)">₹0</b></div>
+    <div class="box"><span>Pending</span><b id="sP" style="color:var(--bad)">₹0</b></div>
+  </div>
+
+  <div class="box set"><div class="row">
+    <div><label>Month</label><input id="month" placeholder="Dec 2026"></div>
+    <div><label>Rate per unit (₹)</label><input id="rate" type="number" step="0.5"></div>
+    <div><label>Owner PhonePe / UPI ID</label><input id="upi" placeholder="9876543210@ybl"></div>
+  </div></div>
+
+  <div class="grid" id="grid"></div>
+  <div class="acts" style="margin-top:14px"><button id="next">Start next month (carry meter readings, reset paid)</button></div>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dT" style="margin-top:0"></h3>
+  <div class="f"><label>Tenant name (leave empty if vacant)</label><input id="eN"></div>
+  <div class="f"><label>Phone (with country code, e.g. 919876543210)</label><input id="eP" inputmode="numeric"></div>
+  <div class="f"><label>Monthly rent (₹)</label><input id="eR" type="number"></div>
+  <div class="row"><div class="f" style="flex:1"><label>Previous meter</label><input id="ePv" type="number"></div>
+  <div class="f" style="flex:1"><label>Current meter</label><input id="eC" type="number"></div></div>
+  <div class="acts"><button id="cancel">Cancel</button><button class="pp" id="save">Save</button></div>
+</dialog>
+
+<script>
+const KEY='sharmapg_v1';
+let S={month:new Date().toLocaleString('en-IN',{month:'short',year:'numeric'}),rate:8,upi:'',rooms:Array.from({length:10},(_,i)=>({n:101+i,name:'',phone:'',rent:5000,prev:0,cur:0,paid:false}))};
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const bill=r=>Math.max(0,(+r.cur||0)-(+r.prev||0))*S.rate;
+const total=r=>(+r.rent||0)+bill(r);
+let cur=null;
+
+function render(){
+  $('month').value=S.month;$('rate').value=S.rate;$('upi').value=S.upi;
+  let T=0,C=0;
+  $('grid').innerHTML=S.rooms.map((r,i)=>{
+    const occ=!!r.name,t=total(r),u=Math.max(0,r.cur-r.prev);
+    if(occ){T+=t;if(r.paid)C+=t}
+    const st=!occ?['Vacant','empty']:r.paid?['Paid','paid']:['Due','due'];
+    let h=`<div class="room"><h3>Room ${r.n}<span class="tag ${st[1]}">${st[0]}</span></h3>`;
+    if(!occ) return h+`<div class="ln"><span>No tenant</span></div><div class="acts"><button onclick="edit(${i})">Add tenant</button></div></div>`;
+    h+=`<div class="ln"><span>👤 ${esc(r.name)}</span><span>${esc(r.phone)}</span></div>
+    <div class="ln"><span>Rent</span><span>${inr(r.rent)}</span></div>
+    <div class="ln"><span>Electricity (${u} units × ₹${S.rate})</span><span>${inr(bill(r))}</span></div>
+    <div class="ln tot"><span>Total</span><span>${inr(t)}</span></div><div class="acts">`;
+    if(!r.paid) h+=`<a class="btn pp" href="${pp(r)}">Pay with PhonePe</a>`;
+    h+=`<button onclick="toggle(${i})">${r.paid?'Mark unpaid':'Mark paid'}</button>`;
+    if(!r.paid&&r.phone) h+=`<a class="btn" href="${wa(r)}" target="_blank" rel="noopener">WhatsApp reminder</a>`;
+    return h+`<button onclick="edit(${i})">Edit</button></div></div>`;
+  }).join('');
+  $('sT').textContent=inr(T);$('sC').textContent=inr(C);$('sP').textContent=inr(T-C);
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function pp(r){
+  const u=S.upi.trim()||'';
+  return 'phonepe://pay?pa='+encodeURIComponent(u)+'&pn='+encodeURIComponent('Sharma PG')+'&am='+total(r).toFixed(2)+'&cu=INR&tn='+encodeURIComponent('Room '+r.n+' '+S.month);
+}
+function wa(r){
+  const m=`Hello ${r.name}, your Sharma PG bill for ${S.month} (Room ${r.n}): Rent ${inr(r.rent)} + Electricity ${inr(bill(r))} = ${inr(total(r))}. Please pay by PhonePe to ${S.upi||'(UPI ID)'}. Thank you.`;
+  return 'https://wa.me/'+r.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(m);
+}
+function toggle(i){S.rooms[i].paid=!S.rooms[i].paid;save();render()}
+function edit(i){
+  cur=i;const r=S.rooms[i];
+  $('dT').textContent='Room '+r.n;
+  $('eN').value=r.name;$('eP').value=r.phone;$('eR').value=r.rent;$('ePv').value=r.prev;$('eC').value=r.cur;
+  $('dlg').showModal();
+}
+$('cancel').onclick=()=>$('dlg').close();
+$('save').onclick=()=>{
+  const r=S.rooms[cur];
+  r.name=$('eN').value.trim();r.phone=$('eP').value.trim();r.rent=+$('eR').value||0;
+  r.prev=+$('ePv').value||0;r.cur=+$('eC').value||0;
+  if(!r.name)r.paid=false;
+  save();$('dlg').close();render();
+};
+$('month').onchange=e=>{S.month=e.target.value;save();render()};
+$('rate').onchange=e=>{S.rate=+e.target.value||0;save();render()};
+$('upi').onchange=e=>{S.upi=e.target.value;save();render()};
+$('next').onclick=()=>{
+  if(!confirm('Start next month? Current readings become previous readings and all payments reset.'))return;
+  S.rooms.forEach(r=>{r.prev=r.cur;r.paid=false});save();render();
+};
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
